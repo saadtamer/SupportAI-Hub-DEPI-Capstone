@@ -12,8 +12,9 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-pgvector-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
 [![Gemini](https://img.shields.io/badge/Google_Gemini-Free_Tier-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)](https://aistudio.google.com/)
 [![Cost](https://img.shields.io/badge/Cost-$0%2Fmonth-10B981?style=for-the-badge)](#)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://support-ai-hub-depi-capstone.vercel.app/)
 
-[Overview](#-overview) • [Architecture](#-system-architecture) • [Live Showcase](#-live-ui--email-showcase) • [Ethics Guardrails](#-three-testable-ethics--security-guardrails) • [Deliverables](#-lms-deliverables) • [Quick Start](#-quick-local-setup)
+[Live Demo](https://support-ai-hub-depi-capstone.vercel.app/) • [Overview](#-overview) • [Architecture](#-system-architecture) • [Live Showcase](#-live-ui--email-showcase) • [Ethics Guardrails](#-three-testable-ethics--security-guardrails) • [Deliverables](#-lms-deliverables) • [Quick Start](#-quick-local-setup)
 
 </div>
 
