@@ -1,5 +1,5 @@
 export const DEFAULT_CONFIG = {
-  baseUrl: 'http://localhost:5678/webhook',
+  baseUrl: 'https://saadtamer.app.n8n.cloud/webhook',
   endpoints: {
     submitTicket: '/support/ticket',
     chat: '/support/chat',
