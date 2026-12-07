@@ -1,38 +1,131 @@
-# SupportAI Hub — AI Customer Support Triage & Auto-Reply Platform
+<div align="center">
 
-> **DEPI AI & Automation Capstone Project (#04) — Group 3**  
-> An end-to-end, 100% free, self-hosted AI Customer Support platform built with **React + Vite + Tailwind CSS**, **n8n**, **Google Gemini**, **PostgreSQL 16 + pgvector**, and **Gmail**.
+# 🎧 SupportAI Hub
+### End-to-End Agentic AI Customer Support Triage, Dynamic RAG & Auto-Reply Platform
 
----
+**DEPI AI & Automation Program — Capstone Project (#04) · Group 3**
 
-## Key Features
-- **Role-Isolated SaaS UI:**
-  - **Customer Portal (`/`):** Ticket submission form (with optional phone & alternative contact), Live AI Chat with conversational memory, magnifier-only ticket status tracking, Night/Light Mode, and a draggable welcome mascot.
-  - **Admin Dashboard (`/#admin`, default passcode `123`):** Partitioned Support Inbox (*Pending Review* & *Resolved*), one-click Approve / Edit / Auto-Rejection template, Dynamic RAG Knowledge Base Manager (PDF/TXT/MD/CSV/DOCX), Interactive SVG Monitoring Charts, Permanent Audit Log with clickable customer contact details, and n8n Endpoint Settings.
-- **Logical Chat vs. Ticket Separation:**
-  - Routine questions in Live Chat are answered immediately via PGVector RAG without creating support tickets.
-  - Tickets (`T-XXXXX`) are created only via the Ticket Form or when chat escalates (low confidence, financial request, angry sentiment, or prompt injection).
-- **Three Testable Ethics & Security Guardrails:**
-  1. **No Financial Promises:** Deterministic regex blocks auto-replies on refund, discount, or compensation requests.
-  2. **Prompt-Injection Defence:** Customer text is isolated in `<ticket_untrusted_customer_text>` tags and scanned for EN/AR injection patterns.
-  3. **PII Masking Before LLM:** Credit cards (`[CARD]`), phone numbers (`[PHONE]`), and emails (`[EMAIL]`) are masked locally before reaching Gemini.
-- **Automated RTL HTML Gmail Notifications:** Sends branded Arabic RTL resolution/rejection emails with tracking codes and portal links.
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![TailwindCSS](https://img.shields.io/badge/Tailwind-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![n8n](https://img.shields.io/badge/n8n-3_Workflows-EA4B71?style=for-the-badge&logo=n8n&logoColor=white)](https://n8n.io/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-pgvector-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
+[![Gemini](https://img.shields.io/badge/Google_Gemini-Free_Tier-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)](https://aistudio.google.com/)
+[![Cost](https://img.shields.io/badge/Cost-$0%2Fmonth-10B981?style=for-the-badge)](#)
 
----
+[Overview](#-overview) • [Architecture](#-system-architecture) • [Live Showcase](#-live-ui--email-showcase) • [Ethics Guardrails](#-three-testable-ethics--security-guardrails) • [Deliverables](#-lms-deliverables) • [Quick Start](#-quick-local-setup)
 
-## Repository Structure
-- `src/` — React + Vite + Tailwind CSS frontend application
-- `n8n/` — Modular n8n workflows (`01`, `02`, `03`) and PostgreSQL + `pgvector` schema (`postgres_schema.sql`)
-- `LMS_Deliverables/` — Final Presentation (`.pptx`), Academic Documentation (`.pdf`), and Fusha Demo Video (`.mp4`)
-- `docs/` — System Blueprint, Business Case, Prompt Library, Runbook, 40-Ticket Evaluation Set, and Video Script
+</div>
 
 ---
 
-## Quick Local Setup
-1. **Database:** Run `pgvector/pgvector:pg16` (port `5433`, DB `supportai`) and apply `n8n/postgres_schema.sql`.
-2. **n8n:** Import `n8n/01_web_api_and_intake.json`, `n8n/02_dynamic_rag_manager.json`, and `n8n/03_operations_sla_eval.json`, link your **Postgres**, **Google Gemini**, and **Gmail** credentials, and publish all 3 workflows.
-3. **Frontend:**
+## 🚀 Overview
+
+**SupportAI Hub** is a **100% free, self-hosted, bilingual (Arabic & English)** AI customer support SaaS platform. It eliminates manual FAQ backlogs while ensuring urgent, financial, or dissatisfied customer tickets are handled safely with full **Human-in-the-Loop (HITL)** oversight.
+
+### Why SupportAI Hub Stands Out
+- **Logical Chat vs. Ticket Separation:** Routine questions in the **Live AI Chat** are answered immediately from **PGVector RAG + Postgres Chat Memory** *without* cluttering the Support Inbox. Formal tickets (`T-XXXXX`) are only created via the **Ticket Form** or when the chat escalates (low confidence, financial request, angry sentiment, or prompt injection).
+- **Strict Role Isolation:** Customers only see the **Customer Portal (`/`)** with a draggable welcome robot mascot, optional contact fields, and magnifier-only ticket lookup. Support staff sign in to the **Admin Dashboard (`/#admin`, default passcode `123`)**.
+- **Automated RTL HTML Gmail Delivery:** Approved or rejected tickets automatically send a branded, right-to-left Arabic/English HTML email card via **Gmail** with the tracking code and portal link.
+
+---
+
+## 🏗 System Architecture
+
+```mermaid
+flowchart LR
+    U["Customer (Web Portal / Live Chat)"] -->|"POST /support/ticket or /support/chat"| WH["n8n Workflow 01: Intake & Triage"]
+    WH --> PII["Mask PII & Detect Prompt Injection"]
+    PII --> CLS["Gemini Classifier (Category, Urgency, Sentiment, Lang)"]
+    CLS --> RAG["RAG Support Agent + Postgres Chat Memory"]
+    KB["n8n Workflow 02: Dynamic RAG Upload"] -->|"gemini-embedding-001"| PGV[("PostgreSQL 16 + pgvector")]
+    PGV <-->|"help_centre_search"| RAG
+    RAG --> DEC["Deterministic Guardrails & Decision"]
+    DEC -->|"Safe Chat Auto-Reply"| U
+    DEC -->|"Ticket Form / Escalated Chat"| DB[("Postgres: tickets & audit_logs")]
+    DB --> HITL["Admin Inbox (Approve / Edit / Auto-Reject)"]
+    HITL -->|"RTL HTML Email"| GML["Gmail OAuth2"]
+    SLA["n8n Workflow 03: 30-Min SLA & Error Handler"] --> DB
+```
+
+---
+
+## 📸 Live UI & Email Showcase
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Customer Portal (Light Mode & Welcome Mascot)</strong><br/><br/>
+      <img src="docs/assets/portal_light.png" alt="Customer Portal Light Mode" width="100%" />
+    </td>
+    <td align="center" width="50%">
+      <strong>Night Mode & Role-Isolated UX</strong><br/><br/>
+      <img src="docs/assets/portal_dark.png" alt="Customer Portal Dark Mode" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Partitioned Support Inbox (HITL & Auto-Rejection)</strong><br/><br/>
+      <img src="docs/assets/inbox.png" alt="Support Inbox" width="100%" />
+    </td>
+    <td align="center" width="50%">
+      <strong>Monitoring, Interactive Charts & Permanent Audit</strong><br/><br/>
+      <img src="docs/assets/monitoring.png" alt="Monitoring Dashboard" width="100%" />
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+  <strong>Automated RTL HTML Resolution Email (Gmail)</strong><br/><br/>
+  <img src="docs/assets/gmail_rtl.jpg" alt="RTL HTML Gmail Notification" width="300" />
+</div>
+
+---
+
+## 🛡 Three Testable Ethics & Security Guardrails
+
+| Guardrail | Enforcement Mechanism | Verified Behaviour |
+| :--- | :--- | :--- |
+| **1. No Financial Promises** | Deterministic regex in `Build Decision & Guardrails` | Blocks auto-replies on `refund`, `discount`, `compensation`, `استرجاع`, `خصم`, `تعويض`; forces `needs_review`. |
+| **2. Prompt-Injection Defence** | `<ticket_untrusted_customer_text>` isolation + EN/AR pattern detector | Flags adversarial instructions (`Ignore previous instructions`, `تجاهل التعليمات`) and escalates to humans. |
+| **3. PII Masking Before LLM** | Luhn-verified card, phone & email masker prior to Gemini calls | Replaces sensitive data with `[CARD]`, `[PHONE]`, `[EMAIL]` before AI processing. |
+
+- **Bonus Stretch Goal:** Angry customers are automatically flagged (`seniorEscalation: true`) for priority handling.
+- **Immutable Audit Trail:** `audit_logs` stores every decision and optional customer contact details (`contact_info`) and is preserved even when tickets are reset.
+
+---
+
+## ✅ Live Verification Results
+
+- **Live End-to-End Suite:** **11 / 12 checks passed** against live `n8n`, `Gemini`, `PostgreSQL/pgvector`, and `Gmail` (including real RTL HTML email delivery on both ticket approval and rejection).
+- **Classification Accuracy:** **5 / 5 (100%)** on live evaluated sample; full 40-ticket bilingual dataset in [`docs/03_Evaluation_Test_Set_40_Tickets.json`](docs/03_Evaluation_Test_Set_40_Tickets.json).
+
+---
+
+## 📦 LMS Deliverables
+
+| Deliverable | File |
+| :--- | :--- |
+| **Final Presentation (12 Slides)** | [`LMS_Deliverables/SupportAI_Hub_Presentation.pptx`](LMS_Deliverables/SupportAI_Hub_Presentation.pptx) |
+| **Academic Project Documentation (PDF)** | [`LMS_Deliverables/SupportAI_Hub_Documentation.pdf`](LMS_Deliverables/SupportAI_Hub_Documentation.pdf) |
+| **Fusha Arabic Demo Video (1080p MP4)** | [`LMS_Deliverables/SupportAI_Hub_Demo_Video_Fusha.mp4`](LMS_Deliverables/SupportAI_Hub_Demo_Video_Fusha.mp4) |
+
+---
+
+## ⚡ Quick Local Setup
+
+1. **Start Database (`PostgreSQL 16 + pgvector`):**
+   ```powershell
+   docker run -d --name supportai-postgres -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=supportai -p 5433:5432 pgvector/pgvector:pg16
+   Get-Content "n8n\postgres_schema.sql" | docker exec -i supportai-postgres psql -U postgres -d supportai
+   ```
+2. **Import n8n Workflows:**
+   - Import [`n8n/01_web_api_and_intake.json`](n8n/01_web_api_and_intake.json), [`n8n/02_dynamic_rag_manager.json`](n8n/02_dynamic_rag_manager.json), and [`n8n/03_operations_sla_eval.json`](n8n/03_operations_sla_eval.json).
+   - Connect your **Postgres**, **Google Gemini**, and **Gmail** credentials, then **Publish** all 3 workflows.
+3. **Run Frontend:**
    ```bash
    npm install
    npm run dev
    ```
+   - Customer Portal: `http://localhost:5173/`
+   - Admin Dashboard: `http://localhost:5173/#admin` (Default Passcode: `123`)
