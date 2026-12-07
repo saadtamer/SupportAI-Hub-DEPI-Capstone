@@ -1,0 +1,277 @@
+{
+  "name": "03 - Operations, SLA Monitor, Audit API & Error Handler (Local Postgres)",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "support/audit",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "wh-audit-list",
+      "name": "Webhook - List Audit Logs",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        224,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200;",
+        "options": {}
+      },
+      "id": "pg-audit-get",
+      "name": "Postgres - Get Audit Logs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        464,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst mapped = rows.map(r => ({\n  id: r.id,\n  timestamp: r.created_at,\n  ticketId: r.ticket_id,\n  action: r.action,\n  actor: r.actor,\n  details: r.details,\n  tokens: r.tokens || 0,\n  contactInfo: r.contact_info || {}\n}));\nreturn [{ json: { items: mapped } }];"
+      },
+      "id": "code-audit-map",
+      "name": "Format Audit Logs for UI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.items }}",
+        "options": {}
+      },
+      "id": "resp-audit",
+      "name": "Respond - Audit Logs",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "sched-sla",
+      "name": "Schedule - Every 30 Min SLA Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM tickets WHERE status = 'needs_review';",
+        "options": {}
+      },
+      "id": "pg-sla-tickets",
+      "name": "Postgres - Get Pending Tickets",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        464,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = Date.now();\nconst atRisk = [];\nfor (const item of $input.all()) {\n  const t = item.json;\n  const ageMin = Math.round((now - new Date(t.created_at).getTime()) / 60000);\n  const remaining = (t.sla_minutes_left || 480) - ageMin;\n  if (remaining <= 60) {\n    atRisk.push({\n      json: {\n        id: 'AUD-SLA-' + t.id + '-' + Date.now().toString().slice(-4),\n        ticket_id: t.id,\n        action: 'sla_escalation',\n        actor: 'SLA Monitor (30m Job)',\n        details: `تذكرة قاربت على تجاوز SLA (المتبقي ${remaining} دقيقة).`,\n        tokens: 0\n      }\n    });\n  }\n}\nreturn atRisk;"
+      },
+      "id": "code-sla-check",
+      "name": "Find SLA At-Risk Tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_logs (id, ticket_id, action, actor, details, tokens) VALUES ($1,$2,$3,$4,$5,$6);",
+        "options": {
+          "queryReplacement": "={{ [$json.id, $json.ticket_id, $json.action, $json.actor, $json.details, $json.tokens] }}"
+        }
+      },
+      "id": "pg-sla-log",
+      "name": "Postgres - Log SLA Escalation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        944,
+        496
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "err-trigger",
+      "name": "Global Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        224,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_logs (id, ticket_id, action, actor, details, tokens) VALUES ($1,'SYSTEM','workflow_error','Global Error Handler',$2,0);",
+        "options": {
+          "queryReplacement": "={{ ['AUD-ERR-' + Date.now().toString().slice(-6), ($json.workflow?.name || 'Workflow') + ': ' + ($json.execution?.error?.message || 'Unknown error')] }}"
+        }
+      },
+      "id": "pg-err-log",
+      "name": "Postgres - Log Workflow Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        480,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## A. AUDIT LOG API\nServes GET /support/audit to the Monitoring & Audit Dashboard.",
+        "height": 110,
+        "width": 540,
+        "color": 4
+      },
+      "id": "note-03-a",
+      "name": "Note: A. Audit API",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## B. SLA MONITOR (30 MIN) & GLOBAL ERROR HANDLER\nEscalates pending tickets nearing SLA and logs any workflow error to audit_logs.",
+        "height": 120,
+        "width": 640,
+        "color": 3
+      },
+      "id": "note-03-b",
+      "name": "Note: B. SLA & Errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        368
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - List Audit Logs": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Get Audit Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Get Audit Logs": {
+      "main": [
+        [
+          {
+            "node": "Format Audit Logs for UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Audit Logs for UI": {
+      "main": [
+        [
+          {
+            "node": "Respond - Audit Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule - Every 30 Min SLA Check": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Get Pending Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Get Pending Tickets": {
+      "main": [
+        [
+          {
+            "node": "Find SLA At-Risk Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find SLA At-Risk Tickets": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Log SLA Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Global Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Log Workflow Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "p4CT5UB83C0r6xEw",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  }
+}

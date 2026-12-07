@@ -1,0 +1,420 @@
+{
+  "name": "02 - Dynamic RAG Manager (Local Postgres PGVector)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support/rag-upload",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "wh-rag-upload",
+      "name": "Webhook - Upload RAG File",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        224,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const bin = $input.item.binary && $input.item.binary.file;\nconst fileName = bin ? (bin.fileName || 'document.txt') : 'document.txt';\nlet sizeKb = 1;\nif (bin && bin.fileSize) {\n  const num = parseFloat(String(bin.fileSize).replace(/[^0-9.]/g, ''));\n  if (!isNaN(num)) {\n    sizeKb = String(bin.fileSize).toLowerCase().includes('kb') ? Math.max(1, Math.round(num)) : Math.max(1, Math.round(num / 1024));\n  }\n}\nconst ext = fileName.includes('.') ? fileName.split('.').pop().toUpperCase() : 'FILE';\nconst docId = 'rag-' + Date.now();\nreturn [{ json: { docId, fileName, sizeKb, ext }, binary: $input.item.binary }];"
+      },
+      "id": "code-rag-meta",
+      "name": "Prepare Document Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH doc AS (INSERT INTO rag_documents (id, name, size_kb, type, chunks, status) VALUES ($1,$2,$3,$4,1,'indexed') ON CONFLICT (id) DO UPDATE SET chunks = rag_documents.chunks + 1 RETURNING *), aud AS (INSERT INTO audit_logs (id, ticket_id, action, actor, details, tokens) SELECT 'AUD-RAG-' || id, 'KB-INDEX', 'rag_indexed', 'Dynamic RAG Pipeline', 'تم رفع وفهرسة ملف \"' || name || '\" في قاعدة المعرفة.', 0 FROM doc ON CONFLICT (id) DO NOTHING) SELECT * FROM doc;",
+        "options": {
+          "queryReplacement": "={{ [$('Prepare Document Metadata').item.json.docId, $('Prepare Document Metadata').item.json.fileName, $('Prepare Document Metadata').item.json.sizeKb, $('Prepare Document Metadata').item.json.ext] }}"
+        }
+      },
+      "id": "pg-rag-doc",
+      "name": "Postgres - Save Doc Record",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        704,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": "rag_chunks",
+        "options": {}
+      },
+      "id": "pg-vs-insert",
+      "name": "PGVector Store - Insert",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1,
+      "position": [
+        960,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "doc_id",
+                "value": "={{ $('Prepare Document Metadata').item.json.docId }}"
+              },
+              {
+                "name": "file_name",
+                "value": "={{ $('Prepare Document Metadata').item.json.fileName }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "doc-loader",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 800,
+        "chunkOverlap": 120,
+        "options": {}
+      },
+      "id": "text-splitter",
+      "name": "Recursive Character Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        592
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "gemini-emb-rag",
+      "name": "Gemini Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        896,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, id: $('Prepare Document Metadata').item.json.docId, name: $('Prepare Document Metadata').item.json.fileName, status: 'indexed' } }}",
+        "options": {}
+      },
+      "id": "resp-rag-upload",
+      "name": "Respond - Upload OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "path": "support/rag-list",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "wh-rag-list",
+      "name": "Webhook - List RAG Docs",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        224,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM rag_documents ORDER BY uploaded_at DESC;",
+        "options": {}
+      },
+      "id": "pg-rag-list",
+      "name": "Postgres - Get RAG Docs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        464,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst mapped = rows.map(r => ({\n  id: r.id,\n  name: r.name,\n  sizeKb: r.size_kb,\n  type: r.type,\n  chunks: r.chunks,\n  status: r.status,\n  contentPreview: r.content_preview || '',\n  uploadedAt: r.uploaded_at\n}));\nreturn [{ json: { items: mapped } }];"
+      },
+      "id": "code-rag-map",
+      "name": "Format RAG Docs for UI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.items }}",
+        "options": {}
+      },
+      "id": "resp-rag-list",
+      "name": "Respond - RAG Docs List",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support/rag-delete",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "wh-rag-delete",
+      "name": "Webhook - Delete RAG Doc",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH del_chunks AS (DELETE FROM rag_chunks WHERE metadata->>'doc_id' = $1), del_doc AS (DELETE FROM rag_documents WHERE id = $1 RETURNING id, name) INSERT INTO audit_logs (id, ticket_id, action, actor, details, tokens) SELECT 'AUD-DEL-' || id || '-' || floor(random()*900+100)::text, 'KB-INDEX', 'rag_deleted', 'Dynamic RAG Pipeline', 'تم حذف ملف \"' || name || '\" ومقاطعه من قاعدة المعرفة.', 0 FROM del_doc;",
+        "options": {
+          "queryReplacement": "={{ [$json.body.docId] }}"
+        }
+      },
+      "id": "pg-rag-delete",
+      "name": "Postgres - Delete RAG Doc",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        480,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {}
+      },
+      "id": "resp-rag-delete",
+      "name": "Respond - Delete OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## A. DYNAMIC RAG UPLOAD & INDEXING\nReceives PDF/TXT/MD from Web App, saves metadata in rag_documents, chunks text & embeds via Gemini into PGVector.",
+        "height": 140,
+        "width": 760,
+        "color": 4
+      },
+      "id": "note-02-a",
+      "name": "Note: A. Dynamic RAG Upload",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## B. RAG DOCUMENT LIST & DELETE API\nLists indexed documents for the Web App and deletes chunks + metadata cleanly.",
+        "height": 120,
+        "width": 640,
+        "color": 6
+      },
+      "id": "note-02-b",
+      "name": "Note: B. RAG List & Delete",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        624
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Upload RAG File": {
+      "main": [
+        [
+          {
+            "node": "Prepare Document Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Document Metadata": {
+      "main": [
+        [
+          {
+            "node": "PGVector Store - Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Save Doc Record": {
+      "main": [
+        [
+          {
+            "node": "Respond - Upload OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "PGVector Store - Insert",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "PGVector Store - Insert",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PGVector Store - Insert": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Save Doc Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - List RAG Docs": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Get RAG Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Get RAG Docs": {
+      "main": [
+        [
+          {
+            "node": "Format RAG Docs for UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format RAG Docs for UI": {
+      "main": [
+        [
+          {
+            "node": "Respond - RAG Docs List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Delete RAG Doc": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Delete RAG Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Delete RAG Doc": {
+      "main": [
+        [
+          {
+            "node": "Respond - Delete OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "p4CT5UB83C0r6xEw",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  }
+}
