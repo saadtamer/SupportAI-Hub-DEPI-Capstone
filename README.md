@@ -109,6 +109,8 @@ flowchart LR
 | :--- | :--- |
 | **Final Presentation (12 Slides)** | [`LMS_Deliverables/SupportAI_Hub_Presentation.pptx`](LMS_Deliverables/SupportAI_Hub_Presentation.pptx) |
 | **Academic Project Documentation (PDF)** | [`LMS_Deliverables/SupportAI_Hub_Documentation.pdf`](LMS_Deliverables/SupportAI_Hub_Documentation.pdf) |
+| **Team Walkthrough Book (Arabic 7-Page PDF)** | [`LMS_Deliverables/SupportAI_Hub_Team_Guide.pdf`](LMS_Deliverables/SupportAI_Hub_Team_Guide.pdf) |
+| **DEPI Executive Roadmap Slide (16:9 PNG)** | [`LMS_Deliverables/SupportAI_Hub_DEPI_Roadmap_Slide.png`](LMS_Deliverables/SupportAI_Hub_DEPI_Roadmap_Slide.png) |
 | **Fusha Arabic Demo Video (1080p MP4)** | [`LMS_Deliverables/SupportAI_Hub_Demo_Video_Fusha.mp4`](LMS_Deliverables/SupportAI_Hub_Demo_Video_Fusha.mp4) |
 
 ---
