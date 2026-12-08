@@ -84,7 +84,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM tickets WHERE status = 'needs_review';",
+        "query": "SELECT t.* FROM tickets t WHERE t.status = 'needs_review' AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.ticket_id = t.id AND a.action = 'sla_escalation');",
         "options": {}
       },
       "id": "pg-sla-tickets",

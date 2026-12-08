@@ -309,7 +309,7 @@
         "operation": "executeQuery",
         "query": "WITH upd AS (UPDATE tickets SET status = $1, final_reply = $2 WHERE id = $3 RETURNING *), aud AS (INSERT INTO audit_logs (id, ticket_id, action, actor, details, tokens, contact_info) SELECT 'AUD-REV-' || id || '-' || floor(random()*900+100)::text, id, CASE WHEN status = 'rejected' THEN 'rejected_by_human' ELSE 'approved_by_human' END, 'Support Agent (Web UI)', CASE WHEN status = 'rejected' THEN 'تم رفض الطلب وإرسال إشعار للعميل.' ELSE 'تمت مراجعة المسودة واعتمادها وإرسالها للعميل.' END, 0, contact_info FROM upd) SELECT * FROM upd;",
         "options": {
-          "queryReplacement": "={{ [$json.body.decision === 'reject' ? 'rejected' : 'human_approved', $json.body.decision === 'reject' ? null : $json.body.editedReply, $json.body.ticketId] }}"
+          "queryReplacement": "={{ [$json.body.decision === 'reject' ? 'rejected' : 'human_approved', $json.body.editedReply || null, $json.body.ticketId] }}"
         }
       },
       "id": "pg-update-review",
