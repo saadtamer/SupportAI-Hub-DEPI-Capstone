@@ -1,0 +1,50 @@
+services:
+  supportai-database:
+    image: pgvector/pgvector:pg16
+    container_name: supportai-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-supportai}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./n8n/postgres_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d supportai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    restart: unless-stopped
+    depends_on:
+      supportai-database:
+        condition: service_healthy
+    environment:
+      GENERIC_TIMEZONE: Africa/Cairo
+      TZ: Africa/Cairo
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  supportai-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: supportai-web
+    container_name: supportai-web
+    restart: unless-stopped
+    depends_on:
+      - n8n
+    ports:
+      - "5173:80"
+
+volumes:
+  postgres_data:
+  n8n_data:

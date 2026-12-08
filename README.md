@@ -117,18 +117,21 @@ flowchart LR
 
 ## ⚡ Quick Local Setup
 
-1. **Start Database (`PostgreSQL 16 + pgvector`):**
-   ```powershell
-   docker run -d --name supportai-postgres -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=supportai -p 5433:5432 pgvector/pgvector:pg16
-   Get-Content "n8n\postgres_schema.sql" | docker exec -i supportai-postgres psql -U postgres -d supportai
-   ```
-2. **Import n8n Workflows:**
-   - Import [`n8n/01_web_api_and_intake.json`](n8n/01_web_api_and_intake.json), [`n8n/02_dynamic_rag_manager.json`](n8n/02_dynamic_rag_manager.json), and [`n8n/03_operations_sla_eval.json`](n8n/03_operations_sla_eval.json).
-   - Connect your **Postgres**, **Google Gemini**, and **Gmail** credentials, then **Publish** all 3 workflows.
-3. **Run Frontend:**
-   ```bash
-   npm install
-   npm run dev
-   ```
-   - Customer Portal: `http://localhost:5173/`
-   - Admin Dashboard: `http://localhost:5173/#admin` (Default Passcode: `123`)
+### Option A: One-Command Full Docker Stack (`docker-compose.yml`)
+```powershell
+docker compose up -d --build
+```
+This starts all 3 containers with automatic schema initialization (`pgvector` + 5 tables):
+- **`supportai-web` (`http://localhost:5173/`):** Customer Portal & Admin Dashboard (`/#admin`, passcode `123`)
+- **`n8n` (`http://localhost:5678/`):** Local automation engine (import the 3 workflows from `n8n/`, connect Postgres + Gemini + Gmail credentials, and Publish)
+- **`supportai-database` (`localhost:5433`):** `PostgreSQL 16 + pgvector` (`db: supportai`, `user/pass: postgres`)
+
+> Note: When running against local Docker `n8n`, set **Base URL** to `http://localhost:5678/webhook` inside **Admin Settings (`/#admin`)**.
+
+### Option B: Manual Frontend Dev Server
+```bash
+npm install
+npm run dev
+```
+- Customer Portal: `http://localhost:5173/`
+- Admin Dashboard: `http://localhost:5173/#admin` (Default Passcode: `123`)

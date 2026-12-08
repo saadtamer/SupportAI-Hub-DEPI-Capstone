@@ -108,9 +108,9 @@ export default function MonitoringView({ tickets, auditLogs }) {
       cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400',
     },
     {
-      label: 'إجمالي استهلاك المعالجة',
+      label: 'تقدير استهلاك التوكنز',
       value: `${totalTokens.toLocaleString()} توكن`,
-      sub: `متوسط ${total > 0 ? Math.round(totalTokens / total) : 0} توكن لكل تذكرة`,
+      sub: `متوسط ${total > 0 ? Math.round(totalTokens / total) : 0} توكن لكل تذكرة (حساب ديناميكي)`,
       icon: Cpu,
       cls: 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400',
     },
