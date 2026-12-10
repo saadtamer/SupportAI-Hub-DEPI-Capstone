@@ -53,20 +53,27 @@ flowchart LR
 
 ## 📸 Live UI & Email Showcase
 
+<div align="center">
+  <strong>DEPI Executive Architecture & Roadmap Slide</strong><br/><br/>
+  <img src="docs/assets/SupportAI_Hub_DEPI_Roadmap_Slide.png" alt="SupportAI Hub DEPI Roadmap" width="100%" />
+</div>
+
+<br/>
+
 <table>
   <tr>
     <td align="center" width="50%">
-      <strong>Customer Portal (Light Mode & Welcome Mascot)</strong><br/><br/>
-      <img src="docs/assets/portal_light.png" alt="Customer Portal Light Mode" width="100%" />
+      <strong>Customer Portal (Dark Mode & Live AI Chat)</strong><br/><br/>
+      <img src="docs/assets/portal_dark.png" alt="Customer Portal Dark Mode" width="100%" />
     </td>
     <td align="center" width="50%">
-      <strong>Night Mode & Role-Isolated UX</strong><br/><br/>
-      <img src="docs/assets/portal_dark.png" alt="Customer Portal Dark Mode" width="100%" />
+      <strong>Dynamic RAG Knowledge Base Manager</strong><br/><br/>
+      <img src="docs/assets/rag_dark.png" alt="Dynamic RAG Manager" width="100%" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <strong>Partitioned Support Inbox (HITL & Auto-Rejection)</strong><br/><br/>
+      <strong>Partitioned Support Inbox (HITL & Guardrails)</strong><br/><br/>
       <img src="docs/assets/inbox.png" alt="Support Inbox" width="100%" />
     </td>
     <td align="center" width="50%">
